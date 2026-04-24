@@ -1,495 +1,612 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>BFHL · Tree Visualiser</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-  :root {
-    --bg: #0a0a0f;
-    --surface: #111118;
-    --card: #16161f;
-    --border: rgba(255,255,255,0.07);
-    --accent: #7c6af7;
-    --accent2: #f7c76a;
-    --text: #e8e8f0;
-    --muted: #5c5c78;
-    --error: #f76a6a;
-    --ok: #6af7a8;
-    --radius: 12px;
-  }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'DM Mono', monospace;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  /* grain overlay */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-    pointer-events: none;
-    z-index: 999;
-  }
-
-  header {
-    width: 100%;
-    max-width: 860px;
-    padding: 48px 24px 24px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 36px;
-  }
-
-  .logo {
-    font-family: 'Syne', sans-serif;
-    font-size: 2.2rem;
-    font-weight: 800;
-    letter-spacing: -1px;
-    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  .subtitle {
-    color: var(--muted);
-    font-size: 0.78rem;
-    margin-top: 6px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  main {
-    width: 100%;
-    max-width: 860px;
-    padding: 0 24px 80px;
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-  }
-
-  /* Input card */
-  .input-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 24px;
-  }
-
-  .input-label {
-    font-size: 0.72rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 12px;
-    display: block;
-  }
-
-  .api-url-row {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-
-  .api-url-row input {
-    flex: 1;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    font-family: 'DM Mono', monospace;
-    font-size: 0.82rem;
-    padding: 10px 14px;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-
-  .api-url-row input:focus { border-color: var(--accent); }
-
-  textarea {
-    width: 100%;
-    min-height: 130px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    font-family: 'DM Mono', monospace;
-    font-size: 0.85rem;
-    padding: 14px;
-    resize: vertical;
-    outline: none;
-    transition: border-color 0.2s;
-    line-height: 1.6;
-  }
-
-  textarea:focus { border-color: var(--accent); }
-  textarea::placeholder { color: var(--muted); }
-
-  .hint {
-    font-size: 0.72rem;
-    color: var(--muted);
-    margin-top: 8px;
-  }
-
-  .btn-row {
-    display: flex;
-    gap: 10px;
-    margin-top: 16px;
-  }
-
-  button {
-    font-family: 'DM Mono', monospace;
-    font-size: 0.82rem;
-    font-weight: 500;
-    cursor: pointer;
-    border: none;
-    border-radius: 8px;
-    padding: 11px 22px;
-    transition: all 0.18s;
-  }
-
-  .btn-primary {
-    background: var(--accent);
-    color: #fff;
-    letter-spacing: 0.04em;
-  }
-
-  .btn-primary:hover { background: #9380ff; transform: translateY(-1px); }
-  .btn-primary:active { transform: translateY(0); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-
-  .btn-ghost {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--muted);
-  }
-
-  .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
-
-  /* Status / error */
-  .status {
-    font-size: 0.8rem;
-    padding: 12px 16px;
-    border-radius: 8px;
-    display: none;
-  }
-
-  .status.error {
-    background: rgba(247,106,106,0.08);
-    border: 1px solid rgba(247,106,106,0.25);
-    color: var(--error);
-    display: block;
-  }
-
-  .status.loading {
-    background: rgba(124,106,247,0.08);
-    border: 1px solid rgba(124,106,247,0.2);
-    color: var(--accent);
-    display: block;
-  }
-
-  /* Results */
-  .results { display: flex; flex-direction: column; gap: 20px; }
-
-  .section-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 12px;
-  }
-
-  /* Identity strip */
-  .identity-strip {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px 24px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 24px;
-  }
-
-  .identity-item { display: flex; flex-direction: column; gap: 4px; }
-  .identity-item .key { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-  .identity-item .val { font-size: 0.88rem; color: var(--accent2); }
-
-  /* Summary */
-  .summary-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-  }
-
-  .summary-chip {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px 20px;
-    text-align: center;
-  }
-
-  .summary-chip .num {
-    font-family: 'Syne', sans-serif;
-    font-size: 2rem;
-    font-weight: 800;
-    color: var(--accent);
-  }
-
-  .summary-chip .label {
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--muted);
-    margin-top: 4px;
-  }
-
-  /* Hierarchies */
-  .hierarchies-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 14px;
-  }
-
-  .hier-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
-    transition: border-color 0.2s;
-  }
-
-  .hier-card:hover { border-color: rgba(124,106,247,0.4); }
-
-  .hier-card.cyclic { border-color: rgba(247,106,106,0.2); }
-  .hier-card.cyclic:hover { border-color: rgba(247,106,106,0.5); }
-
-  .hier-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
-  }
-
-  .root-badge {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.5rem;
-    font-weight: 800;
-    color: var(--accent);
-  }
-
-  .hier-card.cyclic .root-badge { color: var(--error); }
-
-  .badge {
-    font-size: 0.64rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 4px 10px;
-    border-radius: 20px;
-  }
-
-  .badge-cycle {
-    background: rgba(247,106,106,0.12);
-    border: 1px solid rgba(247,106,106,0.3);
-    color: var(--error);
-  }
-
-  .badge-depth {
-    background: rgba(106,247,168,0.08);
-    border: 1px solid rgba(106,247,168,0.2);
-    color: var(--ok);
-  }
-
-  /* Tree viz */
-  .tree-view { font-size: 0.8rem; line-height: 1.8; }
-  .tree-node { color: var(--text); }
-  .tree-connector { color: var(--muted); }
-  .tree-children { padding-left: 18px; border-left: 1px solid var(--border); margin-left: 6px; }
-
-  /* Tags */
-  .tags-row { display: flex; flex-wrap: wrap; gap: 8px; }
-
-  .tag {
-    font-size: 0.75rem;
-    padding: 5px 12px;
-    border-radius: 20px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--muted);
-  }
-
-  .tag.invalid { border-color: rgba(247,106,106,0.3); color: var(--error); background: rgba(247,106,106,0.06); }
-  .tag.duplicate { border-color: rgba(247,199,106,0.3); color: var(--accent2); background: rgba(247,199,106,0.06); }
-
-  .empty-tag { color: var(--muted); font-size: 0.78rem; }
-
-  /* Raw JSON toggle */
-  .raw-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    padding: 14px 20px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-
-  .raw-toggle:hover { border-color: var(--accent); }
-  .raw-pre { display: none; }
-  .raw-pre.open {
-    display: block;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-top: none;
-    border-radius: 0 0 var(--radius) var(--radius);
-    padding: 18px;
-    font-size: 0.75rem;
-    line-height: 1.7;
-    overflow-x: auto;
-    color: var(--ok);
-    white-space: pre;
-  }
-
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .results > * { animation: fadeUp 0.3s ease both; }
-  .results > *:nth-child(2) { animation-delay: 0.06s; }
-  .results > *:nth-child(3) { animation-delay: 0.12s; }
-  .results > *:nth-child(4) { animation-delay: 0.18s; }
-  .results > *:nth-child(5) { animation-delay: 0.24s; }
-  .results > *:nth-child(6) { animation-delay: 0.30s; }
-</style>
-</head>
-<body>
-
-<header>
-  <div class="logo">BFHL ↗</div>
-  <div class="subtitle">Full Stack Engineering Challenge · Tree Visualiser</div>
-</header>
-
-<main>
-  <div class="input-card">
-    <span class="input-label">API Endpoint</span>
-    <div class="api-url-row">
-      <input id="apiUrl" type="text" value="http://localhost:3000/bfhl" placeholder="https://your-api.onrender.com/bfhl" />
-    </div>
-
-    <span class="input-label">Node Strings — comma or newline separated</span>
-    <textarea id="inputData" placeholder='A->B, A->C, B->D, X->Y, Y->Z, Z->X, hello, 1->2, A->'></textarea>
-    <div class="hint">Each entry like A->B · single uppercase letters only</div>
-
-    <div class="btn-row">
-      <button class="btn-primary" id="submitBtn" onclick="submit()">Submit →</button>
-      <button class="btn-ghost" onclick="loadExample()">Load Example</button>
-      <button class="btn-ghost" onclick="clearAll()">Clear</button>
-    </div>
-  </div>
-
-  <div class="status" id="status"></div>
-  <div class="results" id="results"></div>
-</main>
-
-<script>
-const EXAMPLE = `A->B, A->C, B->D, C->E, E->F, X->Y, Y->Z, Z->X, P->Q, Q->R, G->H, G->H, G->I, hello, 1->2, A->`;
-
-function loadExample() {
-  document.getElementById('inputData').value = EXAMPLE;
-}
-
-function clearAll() {
-  document.getElementById('inputData').value = '';
-  document.getElementById('results').innerHTML = '';
-  document.getElementById('status').className = 'status';
-}
-
-function parseInput(raw) {
-  return raw.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
-}
-
-function setStatus(msg, type) {
-  const el = document.getElementById('status');
-  el.textContent = msg;
-  el.className = 'status ' + type;
-}
-
-function clearStatus() {
-  const el = document.getElementById('status');
-  el.className = 'status';
-}
-
-async function submit() {
-  const url = document.getElementById('apiUrl').value.trim();
-  const raw = document.getElementById('inputData').value;
-  const data = parseInput(raw);
-
-  if (!url) { setStatus('Please enter the API URL.', 'error'); return; }
-  if (!data.length) { setStatus('Please enter at least one node string.', 'error'); return; }
-
-  const btn = document.getElementById('submitBtn');
-  btn.disabled = true;
-  setStatus('Calling API…', 'loading');
-  document.getElementById('results').innerHTML = '';
-
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data })
-    });
-
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error(`HTTP ${res.status}: ${txt}`);
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BFHL · Tree Visualiser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
     }
 
-    const json = await res.json();
-    clearStatus();
-    render(json);
-  } catch (e) {
-    setStatus('API Error: ' + e.message, 'error');
-  } finally {
-    btn.disabled = false;
-  }
-}
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: #16161f;
+      --border: rgba(255, 255, 255, 0.07);
+      --accent: #7c6af7;
+      --accent2: #f7c76a;
+      --text: #e8e8f0;
+      --muted: #5c5c78;
+      --error: #f76a6a;
+      --ok: #6af7a8;
+      --radius: 12px;
+    }
 
-/* ── Rendering ─────────────────────────────────────────────────── */
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
 
-function renderTree(treeObj) {
-  if (!treeObj || !Object.keys(treeObj).length) return '<em style="color:var(--muted)">empty</em>';
-  return renderNode(treeObj);
-}
+    /* grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 999;
+    }
 
-function renderNode(obj) {
-  return Object.entries(obj).map(([key, children]) => {
-    const hasChildren = children && Object.keys(children).length > 0;
-    return `<div class="tree-node">
+    header {
+      width: 100%;
+      max-width: 860px;
+      padding: 48px 24px 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 6px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    main {
+      width: 100%;
+      max-width: 860px;
+      padding: 0 24px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* Input card */
+    .input-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+
+    .input-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    .api-url-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .api-url-row input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.82rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .api-url-row input:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.85rem;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      line-height: 1.6;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea::placeholder {
+      color: var(--muted);
+    }
+
+    .hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 22px;
+      transition: all 0.18s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-primary:hover {
+      background: #9380ff;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* Status / error */
+    .status {
+      font-size: 0.8rem;
+      padding: 12px 16px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .status.error {
+      background: rgba(247, 106, 106, 0.08);
+      border: 1px solid rgba(247, 106, 106, 0.25);
+      color: var(--error);
+      display: block;
+    }
+
+    .status.loading {
+      background: rgba(124, 106, 247, 0.08);
+      border: 1px solid rgba(124, 106, 247, 0.2);
+      color: var(--accent);
+      display: block;
+    }
+
+    /* Results */
+    .results {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* Identity strip */
+    .identity-strip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+
+    .identity-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .identity-item .key {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .identity-item .val {
+      font-size: 0.88rem;
+      color: var(--accent2);
+    }
+
+    /* Summary */
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .summary-chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      text-align: center;
+    }
+
+    .summary-chip .num {
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .summary-chip .label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Hierarchies */
+    .hierarchies-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .hier-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: border-color 0.2s;
+    }
+
+    .hier-card:hover {
+      border-color: rgba(124, 106, 247, 0.4);
+    }
+
+    .hier-card.cyclic {
+      border-color: rgba(247, 106, 106, 0.2);
+    }
+
+    .hier-card.cyclic:hover {
+      border-color: rgba(247, 106, 106, 0.5);
+    }
+
+    .hier-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .root-badge {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .hier-card.cyclic .root-badge {
+      color: var(--error);
+    }
+
+    .badge {
+      font-size: 0.64rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    .badge-cycle {
+      background: rgba(247, 106, 106, 0.12);
+      border: 1px solid rgba(247, 106, 106, 0.3);
+      color: var(--error);
+    }
+
+    .badge-depth {
+      background: rgba(106, 247, 168, 0.08);
+      border: 1px solid rgba(106, 247, 168, 0.2);
+      color: var(--ok);
+    }
+
+    /* Tree viz */
+    .tree-view {
+      font-size: 0.8rem;
+      line-height: 1.8;
+    }
+
+    .tree-node {
+      color: var(--text);
+    }
+
+    .tree-connector {
+      color: var(--muted);
+    }
+
+    .tree-children {
+      padding-left: 18px;
+      border-left: 1px solid var(--border);
+      margin-left: 6px;
+    }
+
+    /* Tags */
+    .tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag {
+      font-size: 0.75rem;
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .tag.invalid {
+      border-color: rgba(247, 106, 106, 0.3);
+      color: var(--error);
+      background: rgba(247, 106, 106, 0.06);
+    }
+
+    .tag.duplicate {
+      border-color: rgba(247, 199, 106, 0.3);
+      color: var(--accent2);
+      background: rgba(247, 199, 106, 0.06);
+    }
+
+    .empty-tag {
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    /* Raw JSON toggle */
+    .raw-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      padding: 14px 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .raw-toggle:hover {
+      border-color: var(--accent);
+    }
+
+    .raw-pre {
+      display: none;
+    }
+
+    .raw-pre.open {
+      display: block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 var(--radius) var(--radius);
+      padding: 18px;
+      font-size: 0.75rem;
+      line-height: 1.7;
+      overflow-x: auto;
+      color: var(--ok);
+      white-space: pre;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .results>* {
+      animation: fadeUp 0.3s ease both;
+    }
+
+    .results>*:nth-child(2) {
+      animation-delay: 0.06s;
+    }
+
+    .results>*:nth-child(3) {
+      animation-delay: 0.12s;
+    }
+
+    .results>*:nth-child(4) {
+      animation-delay: 0.18s;
+    }
+
+    .results>*:nth-child(5) {
+      animation-delay: 0.24s;
+    }
+
+    .results>*:nth-child(6) {
+      animation-delay: 0.30s;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">BFHL ↗</div>
+    <div class="subtitle">Full Stack Engineering Challenge · Tree Visualiser</div>
+  </header>
+
+  <main>
+    <div class="input-card">
+      <span class="input-label">API Endpoint</span>
+      <div class="api-url-row">
+        <input id="apiUrl" type="text" value="https://bajaj-bfhl-5ahj.onrender.com/bfhl" />
+      </div>
+
+      <span class="input-label">Node Strings — comma or newline separated</span>
+      <textarea id="inputData" placeholder='A->B, A->C, B->D, X->Y, Y->Z, Z->X, hello, 1->2, A->'></textarea>
+      <div class="hint">Each entry like A->B · single uppercase letters only</div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="submitBtn" onclick="submit()">Submit →</button>
+        <button class="btn-ghost" onclick="loadExample()">Load Example</button>
+        <button class="btn-ghost" onclick="clearAll()">Clear</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="results" id="results"></div>
+  </main>
+
+  <script>
+    const EXAMPLE = `A->B, A->C, B->D, C->E, E->F, X->Y, Y->Z, Z->X, P->Q, Q->R, G->H, G->H, G->I, hello, 1->2, A->`;
+
+    function loadExample() {
+      document.getElementById('inputData').value = EXAMPLE;
+    }
+
+    function clearAll() {
+      document.getElementById('inputData').value = '';
+      document.getElementById('results').innerHTML = '';
+      document.getElementById('status').className = 'status';
+    }
+
+    function parseInput(raw) {
+      return raw.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function setStatus(msg, type) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = 'status ' + type;
+    }
+
+    function clearStatus() {
+      const el = document.getElementById('status');
+      el.className = 'status';
+    }
+
+    async function submit() {
+      const url = document.getElementById('apiUrl').value.trim();
+      const raw = document.getElementById('inputData').value;
+      const data = parseInput(raw);
+
+      if (!url) { setStatus('Please enter the API URL.', 'error'); return; }
+      if (!data.length) { setStatus('Please enter at least one node string.', 'error'); return; }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      setStatus('Calling API…', 'loading');
+      document.getElementById('results').innerHTML = '';
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data })
+        });
+
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`HTTP ${res.status}: ${txt}`);
+        }
+
+        const json = await res.json();
+        clearStatus();
+        render(json);
+      } catch (e) {
+        setStatus('API Error: ' + e.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    /* ── Rendering ─────────────────────────────────────────────────── */
+
+    function renderTree(treeObj) {
+      if (!treeObj || !Object.keys(treeObj).length) return '<em style="color:var(--muted)">empty</em>';
+      return renderNode(treeObj);
+    }
+
+    function renderNode(obj) {
+      return Object.entries(obj).map(([key, children]) => {
+        const hasChildren = children && Object.keys(children).length > 0;
+        return `<div class="tree-node">
       <span class="tree-connector">◆</span> ${key}
       ${hasChildren ? `<div class="tree-children">${renderNode(children)}</div>` : ''}
     </div>`;
-  }).join('');
-}
+      }).join('');
+    }
 
-function render(data) {
-  const { user_id, email_id, college_roll_number, hierarchies, invalid_entries, duplicate_edges, summary } = data;
+    function render(data) {
+      const { user_id, email_id, college_roll_number, hierarchies, invalid_entries, duplicate_edges, summary } = data;
 
-  const html = `
+      const html = `
     <!-- Identity -->
     <div>
       <div class="section-title">Identity</div>
@@ -528,8 +645,8 @@ function render(data) {
             <div class="hier-header">
               <span class="root-badge">${h.root}</span>
               ${h.has_cycle
-                ? '<span class="badge badge-cycle">⟳ Cycle</span>'
-                : `<span class="badge badge-depth">depth ${h.depth}</span>`}
+          ? '<span class="badge badge-cycle">⟳ Cycle</span>'
+          : `<span class="badge badge-depth">depth ${h.depth}</span>`}
             </div>
             <div class="tree-view">${h.has_cycle ? '<em style="color:var(--error);font-size:0.78rem">Cyclic — no tree representation</em>' : renderTree(h.tree)}</div>
           </div>
@@ -543,16 +660,16 @@ function render(data) {
         <div class="section-title">Invalid Entries (${invalid_entries.length})</div>
         <div class="tags-row">
           ${invalid_entries.length
-            ? invalid_entries.map(e => `<span class="tag invalid">${e || '(empty)'}</span>`).join('')
-            : '<span class="empty-tag">None</span>'}
+          ? invalid_entries.map(e => `<span class="tag invalid">${e || '(empty)'}</span>`).join('')
+          : '<span class="empty-tag">None</span>'}
         </div>
       </div>
       <div>
         <div class="section-title">Duplicate Edges (${duplicate_edges.length})</div>
         <div class="tags-row">
           ${duplicate_edges.length
-            ? duplicate_edges.map(e => `<span class="tag duplicate">${e}</span>`).join('')
-            : '<span class="empty-tag">None</span>'}
+          ? duplicate_edges.map(e => `<span class="tag duplicate">${e}</span>`).join('')
+          : '<span class="empty-tag">None</span>'}
         </div>
       </div>
     </div>
@@ -567,22 +684,23 @@ function render(data) {
     </div>
   `;
 
-  document.getElementById('results').innerHTML = html;
-}
+      document.getElementById('results').innerHTML = html;
+    }
 
-function toggleRaw(el) {
-  const pre = document.getElementById('rawPre');
-  const arrow = document.getElementById('rawArrow');
-  pre.classList.toggle('open');
-  arrow.textContent = pre.classList.contains('open') ? '▲' : '▼';
-}
+    function toggleRaw(el) {
+      const pre = document.getElementById('rawPre');
+      const arrow = document.getElementById('rawArrow');
+      pre.classList.toggle('open');
+      arrow.textContent = pre.classList.contains('open') ? '▲' : '▼';
+    }
 
-// Allow Enter in textarea to not submit; Ctrl+Enter submits
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('inputData').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
-  });
-});
-</script>
+    // Allow Enter in textarea to not submit; Ctrl+Enter submits
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('inputData').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
+      });
+    });
+  </script>
 </body>
+
 </html>
